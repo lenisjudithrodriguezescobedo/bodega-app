@@ -15,7 +15,6 @@ st.set_page_config(
 st.markdown(
     """
 <style>
-    /* Fondo claro y texto oscuro */
     .stApp {
         background-color: #f0f4f8;
         color: #0f172a;
@@ -33,7 +32,7 @@ st.markdown(
         padding-top: 1.2rem !important;
         padding-bottom: 2.5rem !important;
     }
-    /* Banner superior (Azul marino + borde verde esmeralda para diferenciar de la ferretería) */
+    /* Banner superior (Azul marino + borde verde esmeralda) */
     .banner {
         background-color: #0f294a;
         color: #ffffff;
@@ -64,13 +63,13 @@ st.markdown(
         margin: 0;
         color: #ffffff;
     }
-    /* Tarjeta de producto rápida */
+    /* Tarjeta de producto */
     .bodega-card {
         background: #ffffff;
         border: 1px solid #e2e8f0;
         border-radius: 14px;
         padding: 14px 16px;
-        margin-bottom: 10px;
+        margin-bottom: 8px;
         box-shadow: 0 2px 5px rgba(15, 23, 42, 0.04);
     }
     .bodega-header {
@@ -91,16 +90,20 @@ st.markdown(
         font-weight: 800;
         color: #059669;
         margin: 0;
+        white-space: nowrap;
     }
     .bodega-meta {
         font-size: 13px;
         color: #475569;
-        margin-bottom: 6px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
     }
     .chip-prov {
         background: #e0f2fe;
         color: #0369a1;
-        padding: 2px 8px;
+        padding: 2px 9px;
         border-radius: 12px;
         font-size: 12px;
         font-weight: 600;
@@ -109,20 +112,23 @@ st.markdown(
         background: #fef2f2;
         color: #dc2626;
         border: 1px solid #fecaca;
-        padding: 2px 8px;
+        padding: 2px 9px;
         border-radius: 12px;
         font-size: 12px;
         font-weight: 700;
-        margin-left: 6px;
     }
     .calc-box {
-        background: #f8fafc;
+        background: #f0fdf4;
         border-radius: 8px;
-        padding: 6px 10px;
+        padding: 8px 10px;
         font-size: 13px;
-        color: #334155;
+        color: #166534;
         border-left: 3px solid #10b981;
-        margin-top: 6px;
+        margin-top: 10px;
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 6px;
     }
     div.stButton > button {
         border-radius: 10px;
@@ -173,12 +179,7 @@ except Exception as e:
 # 3. BANNER SUPERIOR
 # ==========================================
 st.markdown(
-    """
-<div class="banner">
-    <div class="banner-icon">🛒</div>
-    <p class="banner-title">Control de Bodega</p>
-</div>
-""",
+    '<div class="banner"><div class="banner-icon">🛒</div><p class="banner-title">Control de Bodega</p></div>',
     unsafe_allow_html=True,
 )
 
@@ -187,76 +188,129 @@ st.markdown(
 # 4. PESTAÑAS PRINCIPALES
 # ==========================================
 tab1, tab2, tab3 = st.tabs(
-    ["🔍 Precios y Pesos", "📋 Lista por Proveedor", "✏️ Precios / Nuevo"]
+    ["🔍 Precios y Pesos", "📋 Lista por Proveedor", "✏️ Editar / Nuevo"]
 )
 
 
 # ---------- PESTAÑA 1: BUSCADOR RÁPIDO ----------
 with tab1:
-  busqueda = st.text_input(
-      "Buscar producto:",
-      placeholder="Ej: pollo, arroz, gaseosa, atún, chicle...",
-  )
+  col_b1, col_b2 = st.columns([2, 1.2])
+  with col_b1:
+    busqueda = st.text_input(
+        "Buscar producto:",
+        placeholder="Ej: pollo, arroz, atún, chicle...",
+        label_visibility="collapsed",
+    )
+  with col_b2:
+    categorias_disp = ["Todas"]
+    if not df.empty:
+      categorias_disp += sorted(df["categoria"].astype(str).unique().tolist())
+    cat_sel = st.selectbox(
+        "Categoría",
+        categorias_disp,
+        label_visibility="collapsed",
+    )
+
+  solo_faltantes = st.toggle("Ver solo productos que faltan pedir", value=False)
 
   if not df.empty:
+    df_filt = df.copy()
     if busqueda.strip():
       b = busqueda.strip().lower()
-      df_filt = df[
-          df["nombre"].astype(str).str.lower().str.contains(b, na=False)
-          | df["categoria"].astype(str).str.lower().str.contains(b, na=False)
+      df_filt = df_filt[
+          df_filt["nombre"].astype(str).str.lower().str.contains(b, na=False)
+          | df_filt["proveedor"]
+          .astype(str)
+          .str.lower()
+          .str.contains(b, na=False)
       ]
-    else:
-      df_filt = df
+    if cat_sel != "Todas":
+      df_filt = df_filt[df_filt["categoria"].astype(str) == cat_sel]
+    if solo_faltantes:
+      df_filt = df_filt[
+          df_filt["falta_pedir"].astype(str).str.strip().str.upper() == "SI"
+      ]
 
     if df_filt.empty:
-      st.info("No se encontró ese producto.")
+      st.info("No se encontraron productos con ese filtro.")
     else:
       for i, row in df_filt.iterrows():
-        fila_excel = (
-            i + 2
-        )  # +2 porque Excel empieza en 1 y la fila 1 son encabezados
+        fila_excel = i + 2
         nombre = str(row.get("nombre", ""))
         categoria = str(row.get("categoria", "-"))
         proveedor = str(row.get("proveedor", "Mercado Local"))
         unidad = str(row.get("unidad", "Unidad"))
         precio = float(row.get("precio_venta", 0) or 0)
         falta = str(row.get("falta_pedir", "NO")).strip().upper() == "SI"
+        es_kilo = "kilo" in unidad.lower() or "kg" in unidad.lower()
 
-        badge_falta = '<span class="chip-falta">Falta pedir</span>' if falta else ""
+        badge_falta = (
+            '<span class="chip-falta">Falta pedir</span>' if falta else ""
+        )
 
-        # Calculadora automática si se vende por Kilo
+        # HTML en una sola línea sin sangría para que Streamlit nunca lo muestre como código
         calc_html = ""
-        if "kilo" in unidad.lower() or "kg" in unidad.lower():
+        if es_kilo:
           p_cuarto = precio * 0.25
           p_medio = precio * 0.50
           p_tres = precio * 0.75
           calc_html = (
-              f'<div class="calc-box"><b>1/4 kg:</b> S/ {p_cuarto:.2f} &nbsp;|&nbsp;'
-              f'<b>1/2 kg:</b> S/ {p_medio:.2f} &nbsp;|&nbsp;'
-              f'<b>3/4 kg:</b> S/ {p_tres:.2f}</div>'
+              f'<div class="calc-box">'
+              f"<span><b>1/4 kg:</b> S/ {p_cuarto:.2f}</span>"
+              f"<span><b>1/2 kg:</b> S/ {p_medio:.2f}</span>"
+              f"<span><b>3/4 kg:</b> S/ {p_tres:.2f}</span>"
+              f"</div>"
           )
 
-        st.markdown(
-            f"""
-                <div class="bodega-card">
-                    <div class="bodega-header">
-                        <p class="bodega-name">{nombre}</p>
-                        <p class="bodega-price">S/ {precio:.2f}</p>
-                    </div>
-                    <div class="bodega-meta">
-                        Por <b>{unidad}</b> &bull; {categoria} &nbsp;
-                        <span class="chip-prov">{proveedor}</span>
-                        {badge_falta}
-                    </div>
-                    {calc_html}
-                </div>
-                """,
-            unsafe_allow_html=True,
+        card_html = (
+            f'<div class="bodega-card">'
+            f'<div class="bodega-header">'
+            f'<p class="bodega-name">{nombre}</p>'
+            f'<p class="bodega-price">S/ {precio:.2f}</p>'
+            f"</div>"
+            f'<div class="bodega-meta">'
+            f"<span>Por <b>{unidad}</b> • {categoria}</span>"
+            f'<span class="chip-prov">{proveedor}</span>'
+            f"{badge_falta}"
+            f"</div>"
+            f"{calc_html}"
+            f"</div>"
         )
+        st.markdown(card_html, unsafe_allow_html=True)
 
-        # Botón rápido para marcar/desmarcar como faltante
-        col_btn1, col_btn2 = st.columns(2)
-        with col_btn1:
+        # Acciones rápidas en fila
+        if es_kilo:
+          col_a1, col_a2 = st.columns([1.2, 1])
+          with col_a1:
+            if not falta:
+              if st.button(
+                  "➕ Marcar falta",
+                  key=f"ped_{fila_excel}",
+                  use_container_width=True,
+              ):
+                ws_prod.update_cell(fila_excel, 6, "SI")
+                st.rerun()
+            else:
+              if st.button(
+                  "✅ Ya lo compré",
+                  key=f"ok_{fila_excel}",
+                  use_container_width=True,
+              ):
+                ws_prod.update_cell(fila_excel, 6, "NO")
+                st.rerun()
+          with col_a2:
+            with st.popover("⚖️ Calcular", use_container_width=True):
+              monto = st.number_input(
+                  f"¿Cuántos soles de {nombre}?",
+                  min_value=0.5,
+                  value=2.0,
+                  step=0.5,
+                  key=f"m_{fila_excel}",
+              )
+              if precio > 0:
+                gramos = (monto / precio) * 1000
+                st.success(f"Entregar: **{gramos:.0f} g**")
+        else:
           if not falta:
             if st.button(
                 "➕ Marcar falta",
@@ -273,8 +327,9 @@ with tab1:
             ):
               ws_prod.update_cell(fila_excel, 6, "NO")
               st.rerun()
+        st.write("")
   else:
-    st.info("Aún no hay productos en DB_Bodega.")
+    st.info("Aún no hay productos en DB_Bodega. Agrega uno en la pestaña 'Editar / Nuevo'.")
 
 
 # ---------- PESTAÑA 2: LISTA DE FALTANTES POR PROVEEDOR ----------
@@ -310,11 +365,11 @@ with tab2:
     st.info("Sin datos.")
 
 
-# ---------- PESTAÑA 3: CAMBIAR PRECIO RÁPIDO / AGREGAR ----------
+# ---------- PESTAÑA 3: CAMBIAR PRECIO / NUEVO / ELIMINAR ----------
 with tab3:
   modo = st.radio(
       "¿Qué quieres hacer?",
-      ["Cambiar precio rápido", "Agregar producto nuevo"],
+      ["Cambiar precio rápido", "Agregar producto nuevo", "Eliminar producto"],
       horizontal=True,
   )
 
@@ -376,3 +431,13 @@ with tab3:
           ws_prod.append_row([n_nom, n_cat, n_prov, n_uni, round(n_pre, 2), "NO"])
           st.success(f"{n_nom} agregado correctamente.")
           st.rerun()
+
+  elif modo == "Eliminar producto" and not df.empty:
+    nombres_del = df["nombre"].astype(str).tolist()
+    elegido_del = st.selectbox("Selecciona el producto a eliminar:", nombres_del)
+    idx_del = df[df["nombre"].astype(str) == elegido_del].index[0]
+    st.warning(f"¿Seguro que deseas eliminar **{elegido_del}** de tu lista?")
+    if st.button("Confirmar eliminación", type="primary"):
+      ws_prod.delete_rows(idx_del + 2)
+      st.success(f"{elegido_del} eliminado.")
+      st.rerun()
