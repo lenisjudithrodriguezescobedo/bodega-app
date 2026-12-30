@@ -220,13 +220,17 @@ def clave_orden_tamano(unidad_txt):
   match = re.search(r"(\d+(?:[.,]\d+)?)", u)
   if match:
     num = float(match.group(1).replace(",", "."))
-    if any(p in u for p in ["litro", "lt"]) or re.search(r"\b\d+(?:[.,]\d+)?\s*l\b", u):
+    if any(p in u for p in ["litro", "lt"]) or re.search(
+        r"\b\d+(?:[.,]\d+)?\s*l\b", u
+    ):
       return (0, num * 1000, u)
     if any(p in u for p in ["ml", "cc"]):
       return (0, num, u)
     if any(p in u for p in ["kilo", "kg"]):
       return (1, num * 1000, u)
-    if any(p in u for p in ["gramo", "gr"]) or re.search(r"\b\d+(?:[.,]\d+)?\s*g\b", u):
+    if any(p in u for p in ["gramo", "gr"]) or re.search(
+        r"\b\d+(?:[.,]\d+)?\s*g\b", u
+    ):
       return (1, num, u)
     return (2, num, u)
 
@@ -244,15 +248,32 @@ def clave_orden_tamano(unidad_txt):
 
 
 def obtener_lista_proveedores(df_actual):
-  """Devuelve los 4 proveedores base más cualquier otro que ya esté en la hoja."""
-  extras = []
+  """Devuelve los proveedores activos (base + agregados - ocultos)."""
+  ocultos = {
+      p.lower() for p in st.session_state.get("proveedores_ocultos", [])
+  }
+  agregados = st.session_state.get("proveedores_extra", [])
+
+  lista = []
+  vistos = set()
+
+  def agregar(nombre):
+    n = str(nombre).strip()
+    if n and n.lower() not in vistos and n.lower() not in ocultos:
+      lista.append(n)
+      vistos.add(n.lower())
+
+  for p in PROVEEDORES_BASE:
+    agregar(p)
+  for p in agregados:
+    agregar(p)
   if not df_actual.empty and "proveedor" in df_actual.columns:
-    existentes = df_actual["proveedor"].astype(str).str.strip().unique().tolist()
-    base_lower = [p.lower() for p in PROVEEDORES_BASE]
-    for p in sorted(existentes):
-      if p and p.lower() not in base_lower:
-        extras.append(p)
-  return PROVEEDORES_BASE + extras
+    for p in sorted(df_actual["proveedor"].astype(str).unique().tolist()):
+      agregar(p)
+
+  if not lista:
+    lista.append("Mercado")
+  return lista
 
 
 def existe_duplicado(df_actual, nombre, unidad, excluir_idx=None):
@@ -300,6 +321,11 @@ try:
 except Exception as e:
   st.error(f"Error conectando a DB_Bodega: {e}")
   st.stop()
+
+if "proveedores_ocultos" not in st.session_state:
+  st.session_state["proveedores_ocultos"] = []
+if "proveedores_extra" not in st.session_state:
+  st.session_state["proveedores_extra"] = []
 
 lista_provs = obtener_lista_proveedores(df)
 
@@ -494,11 +520,11 @@ with tab2:
     st.info("Sin datos.")
 
 
-# ---------- PESTAÑA 3: EDITAR / NUEVO / ELIMINAR ----------
+# ---------- PESTAÑA 3: EDITAR / NUEVO / ELIMINAR / PROVEEDORES ----------
 with tab3:
   modo = st.radio(
       "Acción",
-      ["Editar", "Nuevo", "Eliminar"],
+      ["Editar", "Nuevo", "Eliminar", "Proveedores"],
       horizontal=True,
       label_visibility="collapsed",
   )
@@ -564,6 +590,8 @@ with tab3:
             f" **{nueva_med}**."
         )
       else:
+        if nuevo_prov in st.session_state["proveedores_ocultos"]:
+          st.session_state["proveedores_ocultos"].remove(nuevo_prov)
         nuevo_p = parse_precio(nuevo_p_txt)
         ws_prod.update_cell(elegido_idx + 2, 3, nuevo_prov)
         ws_prod.update_cell(elegido_idx + 2, 4, nueva_med)
@@ -630,6 +658,8 @@ with tab3:
             " cambiar su precio o proveedor, ve a la opción **Editar**."
         )
       else:
+        if n_prov in st.session_state["proveedores_ocultos"]:
+          st.session_state["proveedores_ocultos"].remove(n_prov)
         n_pre = parse_precio(n_pre_txt)
         ws_prod.append_row(
             [nombre_final, n_cat, n_prov, n_med, f"{n_pre:.2f}", "NO"],
@@ -650,8 +680,77 @@ with tab3:
         format_func=lambda x: opciones_del[x],
     )
     reg_del = df.iloc[elegido_del]
-    if st.button("Confirmar eliminación", type="primary", use_container_width=True):
+    if st.button(
+        "Confirmar eliminación", type="primary", use_container_width=True
+    ):
       ws_prod.delete_rows(elegido_del + 2)
       avisar_y_recargar(
           f"Registro eliminado: {reg_del['nombre']} ({reg_del['unidad']})."
       )
+
+  elif modo == "Proveedores":
+    st.markdown("**Agregar proveedor**")
+    col_np1, col_np2 = st.columns([2.5, 1], vertical_alignment="bottom")
+    with col_np1:
+      nuevo_prov_txt = st.text_input(
+          "Nombre del proveedor:",
+          placeholder="Ej: Gloria, Backus...",
+          key="np_txt",
+      ).strip()
+    with col_np2:
+      if st.button("➕ Añadir", key="btn_add_prov", use_container_width=True):
+        if not nuevo_prov_txt:
+          st.warning("Escribe un nombre.")
+        else:
+          if nuevo_prov_txt in st.session_state["proveedores_ocultos"]:
+            st.session_state["proveedores_ocultos"].remove(nuevo_prov_txt)
+          if nuevo_prov_txt not in st.session_state["proveedores_extra"]:
+            st.session_state["proveedores_extra"].append(nuevo_prov_txt)
+          avisar_y_recargar(f"Proveedor agregado: {nuevo_prov_txt}.")
+
+    st.divider()
+    st.markdown("**Quitar proveedor**")
+    if len(lista_provs) <= 1:
+      st.info("Debe quedar al menos un proveedor disponible.")
+    else:
+      prov_quitar = st.selectbox(
+          "Selecciona el proveedor a quitar:",
+          lista_provs,
+          key="sel_quitar_prov",
+      )
+      provs_reemplazo = [p for p in lista_provs if p != prov_quitar]
+      en_uso = (
+          df[
+              df["proveedor"].astype(str).str.strip().str.lower()
+              == prov_quitar.lower()
+          ]
+          if not df.empty
+          else pd.DataFrame()
+      )
+
+      prov_reemplazo = provs_reemplazo[0]
+      if not en_uso.empty:
+        st.caption(
+            f"Hay {len(en_uso)} registro(s) con **{prov_quitar}**. Se"
+            " reasignarán al proveedor que elijas:"
+        )
+        prov_reemplazo = st.selectbox(
+            "Reasignar productos a:",
+            provs_reemplazo,
+            key="sel_reemplazo_prov",
+        )
+
+      if st.button(
+          "🗑️ Quitar proveedor", type="primary", use_container_width=True
+      ):
+        if not en_uso.empty:
+          for idx_df in en_uso.index:
+            ws_prod.update_cell(idx_df + 2, 3, prov_reemplazo)
+        if prov_quitar in st.session_state["proveedores_extra"]:
+          st.session_state["proveedores_extra"].remove(prov_quitar)
+        if prov_quitar not in st.session_state["proveedores_ocultos"]:
+          st.session_state["proveedores_ocultos"].append(prov_quitar)
+        msg = f"Proveedor quitado: {prov_quitar}."
+        if not en_uso.empty:
+          msg += f" {len(en_uso)} producto(s) movidos a {prov_reemplazo}."
+        avisar_y_recargar(msg)
