@@ -19,7 +19,6 @@ st.markdown(
         background-color: #f0f4f8;
         color: #0f172a;
     }
-    /* Ocultar barra de GitHub, Fork, menú y footer */
     header[data-testid="stHeader"],
     [data-testid="stToolbar"],
     [data-testid="stDecoration"],
@@ -32,7 +31,7 @@ st.markdown(
         padding-top: 1.2rem !important;
         padding-bottom: 2.5rem !important;
     }
-    /* Banner superior (Azul marino + borde verde esmeralda) */
+    /* Banner superior */
     .banner {
         background-color: #0f294a;
         color: #ffffff;
@@ -48,8 +47,8 @@ st.markdown(
     .banner-icon {
         background-color: #1e4273;
         border: 1px solid rgba(16, 185, 129, 0.4);
-        width: 46px;
-        height: 46px;
+        width: 44px;
+        height: 44px;
         border-radius: 12px;
         display: flex;
         align-items: center;
@@ -63,22 +62,21 @@ st.markdown(
         margin: 0;
         color: #ffffff;
     }
-    /* Cabecera de bloque agrupado */
-    .group-header {
+    /* Tarjeta unificada de producto */
+    [data-testid="stVerticalBlockBorderWrapper"] {
         background-color: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-top: 4px solid #0f294a;
-        border-radius: 14px 14px 4px 4px;
-        padding: 12px 16px;
-        margin-top: 12px;
-        margin-bottom: 4px;
-        box-shadow: 0 2px 4px rgba(15, 23, 42, 0.04);
+        border: 1px solid #cbd5e1 !important;
+        border-top: 4px solid #0f294a !important;
+        border-radius: 14px !important;
+        padding: 12px 14px !important;
+        margin-bottom: 14px !important;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
     }
     .group-title {
         font-size: 19px;
         font-weight: 800;
         color: #0f172a;
-        margin: 0 0 4px 0;
+        margin: 0;
     }
     .group-meta {
         font-size: 12px;
@@ -87,68 +85,47 @@ st.markdown(
         flex-wrap: wrap;
         align-items: center;
         gap: 6px;
+        margin-bottom: 8px;
     }
     .chip-prov {
         background: #e0f2fe;
         color: #0369a1;
-        padding: 2px 9px;
+        padding: 2px 8px;
         border-radius: 12px;
-        font-size: 12px;
+        font-size: 11px;
         font-weight: 600;
     }
     .chip-falta {
         background: #fef2f2;
         color: #dc2626;
         border: 1px solid #fecaca;
-        padding: 2px 8px;
-        border-radius: 12px;
+        padding: 1px 6px;
+        border-radius: 8px;
         font-size: 11px;
         font-weight: 700;
-    }
-    /* Fila de cada medida dentro del bloque */
-    .var-row {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-left: 4px solid #10b981;
-        border-radius: 8px;
-        padding: 10px 14px;
-        margin-bottom: 4px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 8px;
-    }
-    .var-left {
-        display: flex;
-        flex-direction: column;
-        gap: 3px;
-    }
-    .var-unit {
-        font-size: 15px;
-        font-weight: 700;
-        color: #1e293b;
+        margin-left: 4px;
     }
     .var-price {
-        font-size: 19px;
+        font-size: 17px;
         font-weight: 800;
         color: #059669;
         white-space: nowrap;
     }
-    .calc-box {
-        background: #f0fdf4;
-        border-radius: 6px;
-        padding: 5px 10px;
+    .calc-line {
         font-size: 12px;
         color: #166534;
-        margin-bottom: 4px;
-        display: flex;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 6px;
+        background: #f0fdf4;
+        border-radius: 6px;
+        padding: 4px 8px;
+        margin-top: 2px;
+        margin-bottom: 6px;
     }
     div.stButton > button {
         border-radius: 8px;
         font-weight: 600;
+    }
+    hr {
+        margin: 8px 0 !important;
     }
 </style>
 """,
@@ -157,13 +134,27 @@ st.markdown(
 
 
 # ==========================================
-# 2. CONEXIÓN A GOOGLE SHEETS
+# 2. CONEXIÓN A GOOGLE SHEETS Y UTILIDADES
 # ==========================================
 @st.cache_resource
 def conectar_sheets():
   credenciales = dict(st.secrets["gcp_service_account"])
   gc = gspread.service_account_from_dict(credenciales)
   return gc.open("DB_Bodega")
+
+
+def parse_precio(valor):
+  """Convierte cualquier texto con punto o coma en número decimal con punto."""
+  try:
+    txt = str(valor).replace("S/", "").replace(",", ".").strip()
+    return round(float(txt), 2)
+  except (ValueError, TypeError):
+    return 0.0
+
+
+def fmt_soles(valor):
+  """Formatea el precio siempre con punto decimal: S/ 3.50"""
+  return f"S/ {parse_precio(valor):.2f}"
 
 
 def cargar_productos(ws):
@@ -204,17 +195,17 @@ st.markdown(
 # 4. PESTAÑAS PRINCIPALES
 # ==========================================
 tab1, tab2, tab3 = st.tabs(
-    ["🔍 Precios y Medidas", "📋 Lista por Proveedor", "✏️ Editar / Nuevo"]
+    ["🔍 Precios", "📋 Pedidos", "✏️ Editar / Nuevo"]
 )
 
 
-# ---------- PESTAÑA 1: BUSCADOR AGRUPADO POR PRODUCTO ----------
+# ---------- PESTAÑA 1: BUSCADOR UNIFICADO ----------
 with tab1:
   col_b1, col_b2 = st.columns([2, 1.2])
   with col_b1:
     busqueda = st.text_input(
-        "Buscar producto:",
-        placeholder="Ej: inca kola, pollo, arroz, atún...",
+        "Buscar",
+        placeholder="Buscar producto...",
         label_visibility="collapsed",
     )
   with col_b2:
@@ -227,7 +218,7 @@ with tab1:
         label_visibility="collapsed",
     )
 
-  solo_faltantes = st.toggle("Ver solo productos que faltan pedir", value=False)
+  solo_faltantes = st.toggle("Solo faltantes", value=False)
 
   if not df.empty:
     df_filt = df.copy()
@@ -252,74 +243,47 @@ with tab1:
       ]
 
     if df_filt.empty:
-      st.info("No se encontraron productos con ese filtro.")
+      st.info("Sin resultados.")
     else:
-      # Agrupar por nombre de producto (un solo bloque por producto)
       for _, grupo_df in df_filt.groupby("_grupo", sort=False):
         primera = grupo_df.iloc[0]
         nombre_mostrar = str(primera.get("nombre", "")).strip()
         categoria = str(primera.get("categoria", "-"))
         proveedor = str(primera.get("proveedor", "Mercado Local"))
-        cant_medidas = len(grupo_df)
-        texto_medidas = (
-            f"{cant_medidas} medidas" if cant_medidas > 1 else "1 medida"
-        )
 
-        # Cabecera del bloque
-        header_html = (
-            f'<div class="group-header">'
-            f'<p class="group-title">{nombre_mostrar}</p>'
-            f'<div class="group-meta">'
-            f"<span>{categoria} • {texto_medidas}</span>"
-            f'<span class="chip-prov">{proveedor}</span>'
-            f"</div>"
-            f"</div>"
-        )
-        st.markdown(header_html, unsafe_allow_html=True)
-
-        # Cada presentación / medida dentro del bloque
-        for _, row in grupo_df.iterrows():
-          fila_excel = int(row["_fila_excel"])
-          unidad = str(row.get("unidad", "Unidad"))
-          precio = float(row.get("precio_venta", 0) or 0)
-          falta = str(row.get("falta_pedir", "NO")).strip().upper() == "SI"
-          es_kilo = "kilo" in unidad.lower() or "kg" in unidad.lower()
-
-          badge_falta = (
-              '<span class="chip-falta">Falta pedir</span>' if falta else ""
+        with st.container(border=True):
+          st.markdown(
+              f'<p class="group-title">{nombre_mostrar}</p>'
+              f'<div class="group-meta">'
+              f"<span>{categoria}</span>"
+              f'<span class="chip-prov">{proveedor}</span>'
+              f"</div>",
+              unsafe_allow_html=True,
           )
 
-          var_html = (
-              f'<div class="var-row">'
-              f'<div class="var-left">'
-              f'<span class="var-unit">{unidad}</span>'
-              f"{badge_falta}"
-              f"</div>"
-              f'<span class="var-price">S/ {precio:.2f}</span>'
-              f"</div>"
-          )
-          st.markdown(var_html, unsafe_allow_html=True)
+          for idx_fila, (_, row) in enumerate(grupo_df.iterrows()):
+            if idx_fila > 0:
+              st.divider()
 
-          if es_kilo:
-            p_cuarto = precio * 0.25
-            p_medio = precio * 0.50
-            p_tres = precio * 0.75
-            calc_html = (
-                f'<div class="calc-box">'
-                f"<span><b>1/4 kg:</b> S/ {p_cuarto:.2f}</span>"
-                f"<span><b>1/2 kg:</b> S/ {p_medio:.2f}</span>"
-                f"<span><b>3/4 kg:</b> S/ {p_tres:.2f}</span>"
-                f"</div>"
-            )
-            st.markdown(calc_html, unsafe_allow_html=True)
+            fila_excel = int(row["_fila_excel"])
+            unidad = str(row.get("unidad", "Unidad"))
+            precio = parse_precio(row.get("precio_venta", 0))
+            falta = str(row.get("falta_pedir", "NO")).strip().upper() == "SI"
+            es_kilo = "kilo" in unidad.lower() or "kg" in unidad.lower()
+            badge = '<span class="chip-falta">Falta</span>' if falta else ""
 
-          # Botones compactos para cada medida
-          if es_kilo:
-            c1, c2 = st.columns([1.3, 1])
-            with c1:
+            c_med, c_pre, c_btn = st.columns([2.2, 1.5, 1.3], vertical_alignment="center")
+            with c_med:
+              st.markdown(f"**{unidad}** {badge}", unsafe_allow_html=True)
+            with c_pre:
+              st.markdown(
+                  f'<span class="var-price">{fmt_soles(precio)}</span>',
+                  unsafe_allow_html=True,
+              )
+            with c_btn:
               if not falta:
                 if st.button(
-                    f"➕ Falta ({unidad})",
+                    "➕ Falta",
                     key=f"ped_{fila_excel}",
                     use_container_width=True,
                 ):
@@ -327,142 +291,127 @@ with tab1:
                   st.rerun()
               else:
                 if st.button(
-                    f"✅ Comprado ({unidad})",
+                    "✅ Listo",
                     key=f"ok_{fila_excel}",
                     use_container_width=True,
                 ):
                   ws_prod.update_cell(fila_excel, 6, "NO")
                   st.rerun()
-            with c2:
-              with st.popover("⚖️ Calcular", use_container_width=True):
-                monto = st.number_input(
-                    f"¿Cuántos soles de {nombre_mostrar}?",
-                    min_value=0.5,
-                    value=2.0,
-                    step=0.5,
-                    key=f"m_{fila_excel}",
+
+            if es_kilo:
+              p_cuarto = precio * 0.25
+              p_medio = precio * 0.50
+              p_tres = precio * 0.75
+              c_k1, c_k2 = st.columns([2.5, 1], vertical_alignment="center")
+              with c_k1:
+                st.markdown(
+                    f'<div class="calc-line">'
+                    f"<b>1/4:</b> {fmt_soles(p_cuarto)} &nbsp;|&nbsp; "
+                    f"<b>1/2:</b> {fmt_soles(p_medio)} &nbsp;|&nbsp; "
+                    f"<b>3/4:</b> {fmt_soles(p_tres)}"
+                    f"</div>",
+                    unsafe_allow_html=True,
                 )
-                if precio > 0:
-                  gramos = (monto / precio) * 1000
-                  st.success(f"Entregar: **{gramos:.0f} g**")
-          else:
-            if not falta:
-              if st.button(
-                  f"➕ Falta ({unidad})",
-                  key=f"ped_{fila_excel}",
-                  use_container_width=True,
-              ):
-                ws_prod.update_cell(fila_excel, 6, "SI")
-                st.rerun()
-            else:
-              if st.button(
-                  f"✅ Comprado ({unidad})",
-                  key=f"ok_{fila_excel}",
-                  use_container_width=True,
-              ):
-                ws_prod.update_cell(fila_excel, 6, "NO")
-                st.rerun()
+              with c_k2:
+                with st.popover("⚖️ S/", use_container_width=True):
+                  monto = st.number_input(
+                      "Monto (S/)",
+                      min_value=0.5,
+                      value=2.0,
+                      step=0.5,
+                      key=f"m_{fila_excel}",
+                  )
+                  if precio > 0:
+                    gramos = (monto / precio) * 1000
+                    st.success(f"**{gramos:.0f} g**")
   else:
-    st.info(
-        "Aún no hay productos en DB_Bodega. Agrega uno en la pestaña 'Editar / Nuevo'."
-    )
+    st.info("No hay productos registrados.")
 
 
 # ---------- PESTAÑA 2: LISTA DE FALTANTES POR PROVEEDOR ----------
 with tab2:
-  st.subheader("¿Qué falta comprar o pedir?")
   if not df.empty:
     faltantes = df[df["falta_pedir"].astype(str).str.strip().str.upper() == "SI"]
     if faltantes.empty:
-      st.success("¡Todo completo! No hay productos marcados como faltantes.")
+      st.success("Sin faltantes pendientes.")
     else:
       proveedores = sorted(faltantes["proveedor"].astype(str).unique().tolist())
       for prov in proveedores:
         items_prov = faltantes[faltantes["proveedor"].astype(str) == prov]
-        with st.expander(f"🚚 {prov} ({len(items_prov)} productos)", expanded=True):
+        with st.expander(f"🚚 {prov} ({len(items_prov)})", expanded=True):
           texto_wa = f"Pedido para *{prov}*:\n"
           for _, r in items_prov.iterrows():
             st.write(f"• **{r['nombre']}** — {r['unidad']}")
             texto_wa += f"- {r['nombre']} ({r['unidad']})\n"
 
-          st.caption("Copia este cuadro para enviarlo por WhatsApp:")
           st.code(texto_wa, language="text")
 
           if st.button(
-              f"Limpiar lista de {prov}",
+              f"Limpiar {prov}",
               key=f"limpiar_{prov}",
               use_container_width=True,
           ):
             for idx_df in items_prov.index:
               ws_prod.update_cell(idx_df + 2, 6, "NO")
-            st.success(f"Lista de {prov} limpiada.")
             st.rerun()
   else:
     st.info("Sin datos.")
 
 
-# ---------- PESTAÑA 3: CAMBIAR PRECIO / NUEVO / ELIMINAR ----------
+# ---------- PESTAÑA 3: EDITAR / NUEVO / ELIMINAR ----------
 with tab3:
   modo = st.radio(
-      "¿Qué quieres hacer?",
-      ["Cambiar precio rápido", "Agregar producto / medida", "Eliminar"],
+      "Acción",
+      ["Editar", "Nuevo", "Eliminar"],
       horizontal=True,
+      label_visibility="collapsed",
   )
 
-  if modo == "Cambiar precio rápido" and not df.empty:
+  if modo == "Editar" and not df.empty:
     opciones = [
-        f"{r['nombre']} ({r['unidad']}) — S/ {float(r['precio_venta'] or 0):.2f}"
+        f"{r['nombre']} ({r['unidad']}) — {fmt_soles(r['precio_venta'])}"
         for _, r in df.iterrows()
     ]
     elegido_idx = st.selectbox(
-        "Selecciona el producto y su medida:",
+        "Producto y medida:",
         range(len(opciones)),
         format_func=lambda x: opciones[x],
     )
     fila_sel = df.iloc[elegido_idx]
-    precio_act = float(fila_sel.get("precio_venta", 0) or 0)
+    precio_act = parse_precio(fila_sel.get("precio_venta", 0))
 
-    with st.form("form_precio"):
-      st.write(
-          f"Editando **{fila_sel.get('nombre', '')} ({fila_sel.get('unidad', '')})**"
-      )
-      nuevo_p = st.number_input(
-          "Nuevo precio de venta (S/):",
-          min_value=0.0,
-          value=precio_act,
-          step=0.10,
+    with st.form("form_editar"):
+      nueva_med = st.text_input(
+          "Medida / Presentación (ej. 500 ml, 1 L, Kilo):",
+          value=str(fila_sel.get("unidad", "")),
+      ).strip()
+      nuevo_p_txt = st.text_input(
+          "Precio (S/) usando punto:",
+          value=f"{precio_act:.2f}",
       )
       nuevo_prov = st.text_input(
           "Proveedor:", value=str(fila_sel.get("proveedor", ""))
-      )
-      if st.form_submit_button("Actualizar Precio", type="primary"):
-        ws_prod.update_cell(elegido_idx + 2, 3, nuevo_prov.strip())
-        ws_prod.update_cell(elegido_idx + 2, 5, round(nuevo_p, 2))
-        st.success(
-            f"¡Precio de {fila_sel.get('nombre', '')} ({fila_sel.get('unidad', '')}) actualizado a S/ {nuevo_p:.2f}!"
-        )
+      ).strip()
+      if st.form_submit_button("Guardar cambios", type="primary"):
+        nuevo_p = parse_precio(nuevo_p_txt)
+        ws_prod.update_cell(elegido_idx + 2, 3, nuevo_prov)
+        ws_prod.update_cell(elegido_idx + 2, 4, nueva_med)
+        ws_prod.update_cell(elegido_idx + 2, 5, nuevo_p)
         st.rerun()
 
-  elif modo == "Agregar producto / medida":
-    st.caption(
-        "💡 *Tip:* Para agrupar varias medidas en un mismo bloque (ej. Inca Kola de 500 ml y 3 L), elige un producto existente o escribe exactamente el mismo nombre."
-    )
-    with st.form("form_nuevo_bodega"):
+  elif modo == "Nuevo":
+    with st.form("form_nuevo"):
       nombres_exist = (
           sorted(df["nombre"].astype(str).str.strip().unique().tolist())
           if not df.empty
           else []
       )
       prod_exist = st.selectbox(
-          "¿Agregar medida a un producto existente? (opcional)",
-          ["-- Es un producto nuevo --"] + nombres_exist,
+          "Producto existente (opcional):",
+          ["-- Nuevo --"] + nombres_exist,
       )
-      n_nom_manual = st.text_input(
-          "O escribe el nombre del producto nuevo (ej. Inca Kola, Pollo):"
-      ).strip()
-      n_med = st.text_input(
-          "Medida o presentación (ej. 500 ml, 1 L, 3 L, Kilo, Unidad, Bolsita):"
-      ).strip()
+      n_nom_manual = st.text_input("Nombre del producto:").strip()
+      n_med = st.text_input("Medida (ej. 500 ml, 1 L, Kilo, Unidad):").strip()
       n_cat = st.selectbox(
           "Categoría:",
           [
@@ -476,40 +425,30 @@ with tab3:
               "Otros",
           ],
       )
-      n_prov = st.text_input(
-          "Proveedor (ej. Mercado Local, Coca-Cola, Pepsico, Donofrio):"
-      ).strip()
-      n_pre = st.number_input("Precio de venta (S/):", min_value=0.0, step=0.10)
+      n_prov = st.text_input("Proveedor:").strip()
+      n_pre_txt = st.text_input("Precio (S/) usando punto (ej. 3.50):", value="0.00")
 
-      if st.form_submit_button("Guardar", type="primary"):
+      if st.form_submit_button("Agregar", type="primary"):
         nombre_final = (
-            prod_exist
-            if prod_exist != "-- Es un producto nuevo --"
-            else n_nom_manual
+            prod_exist if prod_exist != "-- Nuevo --" else n_nom_manual
         )
         if not nombre_final or not n_med or not n_prov:
-          st.warning("Completa el nombre, la medida y el proveedor.")
+          st.warning("Completa nombre, medida y proveedor.")
         else:
-          ws_prod.append_row(
-              [nombre_final, n_cat, n_prov, n_med, round(n_pre, 2), "NO"]
-          )
-          st.success(
-              f"Guardado: {nombre_final} ({n_med}) a S/ {n_pre:.2f}."
-          )
+          n_pre = parse_precio(n_pre_txt)
+          ws_prod.append_row([nombre_final, n_cat, n_prov, n_med, n_pre, "NO"])
           st.rerun()
 
   elif modo == "Eliminar" and not df.empty:
     opciones_del = [
-        f"{r['nombre']} ({r['unidad']}) — S/ {float(r['precio_venta'] or 0):.2f}"
+        f"{r['nombre']} ({r['unidad']}) — {fmt_soles(r['precio_venta'])}"
         for _, r in df.iterrows()
     ]
     elegido_del = st.selectbox(
-        "Selecciona el registro a eliminar:",
+        "Registro a eliminar:",
         range(len(opciones_del)),
         format_func=lambda x: opciones_del[x],
     )
-    st.warning(f"¿Seguro que deseas eliminar **{opciones_del[elegido_del]}**?")
     if st.button("Confirmar eliminación", type="primary"):
       ws_prod.delete_rows(elegido_del + 2)
-      st.success("Registro eliminado.")
       st.rerun()
