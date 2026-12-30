@@ -101,6 +101,13 @@ st.markdown(
         margin: 0;
         color: #ffffff !important;
     }
+    /* Forzar texto blanco dentro del banner oscuro */
+    .stApp .banner,
+    .stApp .banner p,
+    .stApp .banner .banner-title,
+    .stApp [data-testid="stMarkdownContainer"] .banner-title {
+        color: #ffffff !important;
+    }
     /* Tarjeta blanca con alto contraste */
     [data-testid="stVerticalBlockBorderWrapper"],
     div[class*="st-key-card_"] {
