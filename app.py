@@ -1,3 +1,4 @@
+import re
 import gspread
 import pandas as pd
 import streamlit as st
@@ -178,8 +179,17 @@ st.markdown(
 
 
 # ==========================================
-# 2. CONEXIÓN A GOOGLE SHEETS Y UTILIDADES
+# 2. CONSTANTES, CONEXIÓN Y UTILIDADES
 # ==========================================
+PROVEEDORES_BASE = [
+    "Coca-Cola",
+    "Kr",
+    "Chisitos y bizcochos",
+    "Mercado",
+]
+OPCION_OTRO_PROV = "+ Otro proveedor (escribir)"
+
+
 @st.cache_resource
 def conectar_sheets():
   credenciales = dict(st.secrets["gcp_service_account"])
@@ -201,6 +211,66 @@ def fmt_soles(valor):
   return f"S/ {parse_precio(valor):.2f}"
 
 
+def clave_orden_tamano(unidad_txt):
+  """
+  Calcula una llave numérica para ordenar presentaciones de menor a mayor tamaño.
+  Convierte litros a ml (1 L = 1000 ml) y kilos a gramos (1 kg = 1000 g).
+  """
+  u = str(unidad_txt).strip().lower()
+  match = re.search(r"(\d+(?:[.,]\d+)?)", u)
+  if match:
+    num = float(match.group(1).replace(",", "."))
+    if any(p in u for p in ["litro", "lt"]) or re.search(r"\b\d+(?:[.,]\d+)?\s*l\b", u):
+      return (0, num * 1000, u)
+    if any(p in u for p in ["ml", "cc"]):
+      return (0, num, u)
+    if any(p in u for p in ["kilo", "kg"]):
+      return (1, num * 1000, u)
+    if any(p in u for p in ["gramo", "gr"]) or re.search(r"\b\d+(?:[.,]\d+)?\s*g\b", u):
+      return (1, num, u)
+    return (2, num, u)
+
+  if "personal" in u or "chico" in u or "peque" in u:
+    return (0, 250, u)
+  if "media" in u or "mediano" in u or "medio" in u:
+    return (0, 500, u)
+  if "kilo" in u or "kg" in u:
+    return (1, 1000, u)
+  if "litro" in u:
+    return (0, 1000, u)
+  if "grande" in u or "familiar" in u or "gordita" in u:
+    return (2, 1500, u)
+  return (3, 0, u)
+
+
+def obtener_lista_proveedores(df_actual):
+  """Devuelve los 4 proveedores base más cualquier otro que ya esté en la hoja."""
+  extras = []
+  if not df_actual.empty and "proveedor" in df_actual.columns:
+    existentes = df_actual["proveedor"].astype(str).str.strip().unique().tolist()
+    base_lower = [p.lower() for p in PROVEEDORES_BASE]
+    for p in sorted(existentes):
+      if p and p.lower() not in base_lower:
+        extras.append(p)
+  return PROVEEDORES_BASE + extras
+
+
+def existe_duplicado(df_actual, nombre, unidad, excluir_idx=None):
+  """Verifica si ya existe un registro con el mismo nombre y medida/unidad."""
+  if df_actual.empty:
+    return False
+  nom_k = str(nombre).strip().lower()
+  uni_k = str(unidad).strip().lower()
+  for i, r in df_actual.iterrows():
+    if excluir_idx is not None and i == excluir_idx:
+      continue
+    r_nom = str(r.get("nombre", "")).strip().lower()
+    r_uni = str(r.get("unidad", "")).strip().lower()
+    if r_nom == nom_k and r_uni == uni_k:
+      return True
+  return False
+
+
 def cargar_productos(ws):
   datos = ws.get_all_records()
   if not datos:
@@ -217,6 +287,12 @@ def cargar_productos(ws):
   return pd.DataFrame(datos)
 
 
+def avisar_y_recargar(mensaje):
+  """Guarda un mensaje de confirmación para mostrarlo tras st.rerun()."""
+  st.session_state["mensaje_ok"] = mensaje
+  st.rerun()
+
+
 try:
   sh = conectar_sheets()
   ws_prod = sh.worksheet("Productos")
@@ -225,14 +301,19 @@ except Exception as e:
   st.error(f"Error conectando a DB_Bodega: {e}")
   st.stop()
 
+lista_provs = obtener_lista_proveedores(df)
+
 
 # ==========================================
-# 3. BANNER SUPERIOR
+# 3. BANNER SUPERIOR Y AVISOS DE CONFIRMACIÓN
 # ==========================================
 st.markdown(
     '<div class="banner"><div class="banner-icon">🛒</div><p class="banner-title">Control de Bodega</p></div>',
     unsafe_allow_html=True,
 )
+
+if "mensaje_ok" in st.session_state and st.session_state["mensaje_ok"]:
+  st.success(st.session_state.pop("mensaje_ok"))
 
 
 # ==========================================
@@ -290,10 +371,15 @@ with tab1:
       for g_idx, (_, grupo_df) in enumerate(
           df_filt.groupby("_grupo", sort=False)
       ):
+        # Ordenar presentaciones de menor a mayor tamaño
+        grupo_df = grupo_df.copy()
+        grupo_df["_orden"] = grupo_df["unidad"].apply(clave_orden_tamano)
+        grupo_df = grupo_df.sort_values(by="_orden")
+
         primera = grupo_df.iloc[0]
         nombre_mostrar = str(primera.get("nombre", "")).strip()
         categoria = str(primera.get("categoria", "-"))
-        proveedor = str(primera.get("proveedor", "Mercado Local"))
+        proveedor = str(primera.get("proveedor", "Mercado"))
 
         with st.container(border=True, key=f"card_{g_idx}"):
           st.markdown(
@@ -334,7 +420,9 @@ with tab1:
                     use_container_width=True,
                 ):
                   ws_prod.update_cell(fila_excel, 6, "SI")
-                  st.rerun()
+                  avisar_y_recargar(
+                      f"Marcado como faltante: {nombre_mostrar} ({unidad})."
+                  )
               else:
                 if st.button(
                     "✅ Listo",
@@ -342,7 +430,9 @@ with tab1:
                     use_container_width=True,
                 ):
                   ws_prod.update_cell(fila_excel, 6, "NO")
-                  st.rerun()
+                  avisar_y_recargar(
+                      f"Quitado de faltantes: {nombre_mostrar} ({unidad})."
+                  )
 
             if es_kilo:
               p_cuarto = precio * 0.25
@@ -399,7 +489,7 @@ with tab2:
           ):
             for idx_df in items_prov.index:
               ws_prod.update_cell(idx_df + 2, 6, "NO")
-            st.rerun()
+            avisar_y_recargar(f"Lista de faltantes limpiada para {prov}.")
   else:
     st.info("Sin datos.")
 
@@ -424,21 +514,56 @@ with tab3:
         format_func=lambda x: opciones[x],
     )
     fila_sel = df.iloc[elegido_idx]
+    nombre_sel = str(fila_sel.get("nombre", "")).strip()
     precio_act = parse_precio(fila_sel.get("precio_venta", 0))
+    prov_act = str(fila_sel.get("proveedor", "")).strip()
 
-    with st.form("form_editar"):
-      nueva_med = st.text_input(
-          "Medida / Presentación (ej. 500 ml, 1 L, Kilo):",
-          value=str(fila_sel.get("unidad", "")),
+    opciones_prov_edit = lista_provs + [OPCION_OTRO_PROV]
+    idx_prov_act = (
+        opciones_prov_edit.index(prov_act)
+        if prov_act in opciones_prov_edit
+        else 0
+    )
+
+    nueva_med = st.text_input(
+        "Medida / Presentación (ej. 500 ml, 1 L, Kilo):",
+        value=str(fila_sel.get("unidad", "")),
+        key=f"ed_med_{elegido_idx}",
+    ).strip()
+    nuevo_p_txt = st.text_input(
+        "Precio (S/) usando punto:",
+        value=f"{precio_act:.2f}",
+        key=f"ed_pre_{elegido_idx}",
+    )
+    prov_sel_edit = st.selectbox(
+        "Proveedor:",
+        opciones_prov_edit,
+        index=idx_prov_act,
+        key=f"ed_prov_{elegido_idx}",
+    )
+    prov_otro_edit = ""
+    if prov_sel_edit == OPCION_OTRO_PROV:
+      prov_otro_edit = st.text_input(
+          "Escribe el nombre del nuevo proveedor:",
+          key=f"ed_prov_otro_{elegido_idx}",
       ).strip()
-      nuevo_p_txt = st.text_input(
-          "Precio (S/) usando punto:",
-          value=f"{precio_act:.2f}",
+
+    if st.button("Guardar cambios", type="primary", use_container_width=True):
+      nuevo_prov = (
+          prov_otro_edit
+          if prov_sel_edit == OPCION_OTRO_PROV
+          else prov_sel_edit
       )
-      nuevo_prov = st.text_input(
-          "Proveedor:", value=str(fila_sel.get("proveedor", ""))
-      ).strip()
-      if st.form_submit_button("Guardar cambios", type="primary"):
+      if not nueva_med or not nuevo_prov:
+        st.warning("Completa la medida y el proveedor.")
+      elif existe_duplicado(
+          df, nombre_sel, nueva_med, excluir_idx=elegido_idx
+      ):
+        st.warning(
+            f"Ya existe otro registro de **{nombre_sel}** con la medida"
+            f" **{nueva_med}**."
+        )
+      else:
         nuevo_p = parse_precio(nuevo_p_txt)
         ws_prod.update_cell(elegido_idx + 2, 3, nuevo_prov)
         ws_prod.update_cell(elegido_idx + 2, 4, nueva_med)
@@ -447,52 +572,72 @@ with tab3:
             values=[[f"{nuevo_p:.2f}"]],
             value_input_option="RAW",
         )
-        st.rerun()
+        avisar_y_recargar(
+            f"Cambios guardados: {nombre_sel} ({nueva_med}) — {fmt_soles(nuevo_p)}."
+        )
 
   elif modo == "Nuevo":
-    with st.form("form_nuevo"):
-      nombres_exist = (
-          sorted(df["nombre"].astype(str).str.strip().unique().tolist())
-          if not df.empty
-          else []
-      )
-      prod_exist = st.selectbox(
-          "Producto existente (opcional):",
-          ["-- Nuevo --"] + nombres_exist,
-      )
-      n_nom_manual = st.text_input("Nombre del producto:").strip()
-      n_med = st.text_input("Medida (ej. 500 ml, 1 L, Kilo, Unidad):").strip()
-      n_cat = st.selectbox(
-          "Categoría:",
-          [
-              "Gaseosas / Bebidas",
-              "Abarrotes",
-              "Carnes / Pollo",
-              "Golosinas / Galletas",
-              "Helados",
-              "Higiene / Limpieza",
-              "Verduras / Especias",
-              "Otros",
-          ],
-      )
-      n_prov = st.text_input("Proveedor:").strip()
-      n_pre_txt = st.text_input(
-          "Precio (S/) usando punto (ej. 3.50):", value="0.00"
-      )
+    nombres_exist = (
+        sorted(df["nombre"].astype(str).str.strip().unique().tolist())
+        if not df.empty
+        else []
+    )
+    prod_exist = st.selectbox(
+        "Producto existente (opcional):",
+        ["-- Nuevo --"] + nombres_exist,
+    )
+    n_nom_manual = st.text_input("Nombre del producto:").strip()
+    n_med = st.text_input("Medida (ej. 500 ml, 1 L, Kilo, Unidad):").strip()
+    n_cat = st.selectbox(
+        "Categoría:",
+        [
+            "Gaseosas / Bebidas",
+            "Abarrotes",
+            "Carnes / Pollo",
+            "Golosinas / Galletas",
+            "Helados",
+            "Higiene / Limpieza",
+            "Verduras / Especias",
+            "Otros",
+        ],
+    )
+    opciones_prov_nuevo = lista_provs + [OPCION_OTRO_PROV]
+    prov_sel_nuevo = st.selectbox("Proveedor:", opciones_prov_nuevo)
+    prov_otro_nuevo = ""
+    if prov_sel_nuevo == OPCION_OTRO_PROV:
+      prov_otro_nuevo = st.text_input(
+          "Escribe el nombre del nuevo proveedor:"
+      ).strip()
 
-      if st.form_submit_button("Agregar", type="primary"):
-        nombre_final = (
-            prod_exist if prod_exist != "-- Nuevo --" else n_nom_manual
+    n_pre_txt = st.text_input(
+        "Precio (S/) usando punto (ej. 3.50):", value="0.00"
+    )
+
+    if st.button("Agregar", type="primary", use_container_width=True):
+      nombre_final = (
+          prod_exist if prod_exist != "-- Nuevo --" else n_nom_manual
+      )
+      n_prov = (
+          prov_otro_nuevo
+          if prov_sel_nuevo == OPCION_OTRO_PROV
+          else prov_sel_nuevo
+      )
+      if not nombre_final or not n_med or not n_prov:
+        st.warning("Completa nombre, medida y proveedor.")
+      elif existe_duplicado(df, nombre_final, n_med):
+        st.warning(
+            f"El producto **{nombre_final}** ({n_med}) ya existe. Si deseas"
+            " cambiar su precio o proveedor, ve a la opción **Editar**."
         )
-        if not nombre_final or not n_med or not n_prov:
-          st.warning("Completa nombre, medida y proveedor.")
-        else:
-          n_pre = parse_precio(n_pre_txt)
-          ws_prod.append_row(
-              [nombre_final, n_cat, n_prov, n_med, f"{n_pre:.2f}", "NO"],
-              value_input_option="RAW",
-          )
-          st.rerun()
+      else:
+        n_pre = parse_precio(n_pre_txt)
+        ws_prod.append_row(
+            [nombre_final, n_cat, n_prov, n_med, f"{n_pre:.2f}", "NO"],
+            value_input_option="RAW",
+        )
+        avisar_y_recargar(
+            f"Producto agregado: {nombre_final} ({n_med}) — {fmt_soles(n_pre)}."
+        )
 
   elif modo == "Eliminar" and not df.empty:
     opciones_del = [
@@ -504,6 +649,9 @@ with tab3:
         range(len(opciones_del)),
         format_func=lambda x: opciones_del[x],
     )
-    if st.button("Confirmar eliminación", type="primary"):
+    reg_del = df.iloc[elegido_del]
+    if st.button("Confirmar eliminación", type="primary", use_container_width=True):
       ws_prod.delete_rows(elegido_del + 2)
-      st.rerun()
+      avisar_y_recargar(
+          f"Registro eliminado: {reg_del['nombre']} ({reg_del['unidad']})."
+      )
