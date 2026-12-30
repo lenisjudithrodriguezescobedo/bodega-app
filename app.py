@@ -15,8 +15,9 @@ st.set_page_config(
 st.markdown(
     """
 <style>
+    /* Fondo gris azulado más marcado para resaltar las tarjetas blancas */
     .stApp {
-        background-color: #f0f4f8;
+        background-color: #dde5ee !important;
         color: #0f172a;
     }
     header[data-testid="stHeader"],
@@ -39,7 +40,7 @@ st.markdown(
         border-radius: 16px;
         margin-bottom: 18px;
         border-bottom: 5px solid #10b981;
-        box-shadow: 0 4px 10px rgba(15, 41, 74, 0.15);
+        box-shadow: 0 4px 12px rgba(15, 41, 74, 0.22);
         display: flex;
         align-items: center;
         gap: 14px;
@@ -62,15 +63,16 @@ st.markdown(
         margin: 0;
         color: #ffffff;
     }
-    /* Tarjeta unificada de producto */
-    [data-testid="stVerticalBlockBorderWrapper"] {
-        background-color: #ffffff;
-        border: 1px solid #cbd5e1 !important;
-        border-top: 4px solid #0f294a !important;
+    /* Tarjeta blanca con alto contraste (compatible con Streamlit nuevo y antiguo) */
+    [data-testid="stVerticalBlockBorderWrapper"],
+    div[class*="st-key-card_"] {
+        background-color: #ffffff !important;
+        border: 1px solid #94a3b8 !important;
+        border-top: 5px solid #0f294a !important;
         border-radius: 14px !important;
-        padding: 12px 14px !important;
-        margin-bottom: 14px !important;
-        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+        padding: 14px 16px !important;
+        margin-bottom: 16px !important;
+        box-shadow: 0 6px 14px rgba(15, 23, 42, 0.12) !important;
     }
     .group-title {
         font-size: 19px;
@@ -88,8 +90,8 @@ st.markdown(
         margin-bottom: 8px;
     }
     .chip-prov {
-        background: #e0f2fe;
-        color: #0369a1;
+        background: #dbeafe;
+        color: #1d4ed8;
         padding: 2px 8px;
         border-radius: 12px;
         font-size: 11px;
@@ -114,7 +116,7 @@ st.markdown(
     .calc-line {
         font-size: 12px;
         color: #166534;
-        background: #f0fdf4;
+        background: #dcfce7;
         border-radius: 6px;
         padding: 4px 8px;
         margin-top: 2px;
@@ -126,6 +128,7 @@ st.markdown(
     }
     hr {
         margin: 8px 0 !important;
+        border-color: #cbd5e1 !important;
     }
 </style>
 """,
@@ -194,9 +197,7 @@ st.markdown(
 # ==========================================
 # 4. PESTAÑAS PRINCIPALES
 # ==========================================
-tab1, tab2, tab3 = st.tabs(
-    ["🔍 Precios", "📋 Pedidos", "✏️ Editar / Nuevo"]
-)
+tab1, tab2, tab3 = st.tabs(["🔍 Precios", "📋 Pedidos", "✏️ Editar / Nuevo"])
 
 
 # ---------- PESTAÑA 1: BUSCADOR UNIFICADO ----------
@@ -245,13 +246,15 @@ with tab1:
     if df_filt.empty:
       st.info("Sin resultados.")
     else:
-      for _, grupo_df in df_filt.groupby("_grupo", sort=False):
+      for g_idx, (_, grupo_df) in enumerate(
+          df_filt.groupby("_grupo", sort=False)
+      ):
         primera = grupo_df.iloc[0]
         nombre_mostrar = str(primera.get("nombre", "")).strip()
         categoria = str(primera.get("categoria", "-"))
         proveedor = str(primera.get("proveedor", "Mercado Local"))
 
-        with st.container(border=True):
+        with st.container(border=True, key=f"card_{g_idx}"):
           st.markdown(
               f'<p class="group-title">{nombre_mostrar}</p>'
               f'<div class="group-meta">'
@@ -272,7 +275,9 @@ with tab1:
             es_kilo = "kilo" in unidad.lower() or "kg" in unidad.lower()
             badge = '<span class="chip-falta">Falta</span>' if falta else ""
 
-            c_med, c_pre, c_btn = st.columns([2.2, 1.5, 1.3], vertical_alignment="center")
+            c_med, c_pre, c_btn = st.columns(
+                [2.2, 1.5, 1.3], vertical_alignment="center"
+            )
             with c_med:
               st.markdown(f"**{unidad}** {badge}", unsafe_allow_html=True)
             with c_pre:
@@ -426,7 +431,9 @@ with tab3:
           ],
       )
       n_prov = st.text_input("Proveedor:").strip()
-      n_pre_txt = st.text_input("Precio (S/) usando punto (ej. 3.50):", value="0.00")
+      n_pre_txt = st.text_input(
+          "Precio (S/) usando punto (ej. 3.50):", value="0.00"
+      )
 
       if st.form_submit_button("Agregar", type="primary"):
         nombre_final = (
