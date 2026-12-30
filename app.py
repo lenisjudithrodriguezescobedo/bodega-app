@@ -6,7 +6,7 @@ import streamlit as st
 # 1. CONFIGURACIÓN DE PÁGINA Y ESTILOS CSS
 # ==========================================
 st.set_page_config(
-    page_title="Bodega y Precios",
+    page_title="Bodega",
     page_icon="🛒",
     layout="centered",
     initial_sidebar_state="collapsed",
