@@ -15,10 +15,48 @@ st.set_page_config(
 st.markdown(
     """
 <style>
-    /* Fondo gris azulado más marcado para resaltar las tarjetas blancas */
+    /* Forzar esquema claro siempre, ignorando modo oscuro de Chrome */
+    :root {
+        color-scheme: light !important;
+    }
     .stApp {
         background-color: #dde5ee !important;
-        color: #0f172a;
+        color: #0f172a !important;
+    }
+    /* Forzar texto oscuro en etiquetas, párrafos, pestañas y campos */
+    .stApp p, .stApp span, .stApp label, .stApp div,
+    [data-testid="stWidgetLabel"] p,
+    [data-testid="stMarkdownContainer"] p,
+    button[data-baseweb="tab"] p {
+        color: #0f172a !important;
+    }
+    /* Campos de texto y listas desplegables */
+    input, textarea, select,
+    div[data-baseweb="select"] > div,
+    div[data-baseweb="input"] > div {
+        background-color: #ffffff !important;
+        color: #0f172a !important;
+        -webkit-text-fill-color: #0f172a !important;
+    }
+    /* Botones normales */
+    div.stButton > button,
+    div[data-testid="stPopover"] > button {
+        background-color: #f8fafc !important;
+        color: #0f172a !important;
+        border: 1px solid #94a3b8 !important;
+        border-radius: 8px;
+        font-weight: 600;
+    }
+    /* Botón principal (Guardar / Agregar) */
+    div.stButton > button[kind="primary"],
+    div.stFormSubmitButton > button {
+        background-color: #059669 !important;
+        color: #ffffff !important;
+        border: none !important;
+    }
+    div.stButton > button[kind="primary"] p,
+    div.stFormSubmitButton > button p {
+        color: #ffffff !important;
     }
     header[data-testid="stHeader"],
     [data-testid="stToolbar"],
@@ -35,7 +73,7 @@ st.markdown(
     /* Banner superior */
     .banner {
         background-color: #0f294a;
-        color: #ffffff;
+        color: #ffffff !important;
         padding: 16px 20px;
         border-radius: 16px;
         margin-bottom: 18px;
@@ -61,9 +99,9 @@ st.markdown(
         font-size: 22px;
         font-weight: 800;
         margin: 0;
-        color: #ffffff;
+        color: #ffffff !important;
     }
-    /* Tarjeta blanca con alto contraste (compatible con Streamlit nuevo y antiguo) */
+    /* Tarjeta blanca con alto contraste */
     [data-testid="stVerticalBlockBorderWrapper"],
     div[class*="st-key-card_"] {
         background-color: #ffffff !important;
@@ -77,12 +115,12 @@ st.markdown(
     .group-title {
         font-size: 19px;
         font-weight: 800;
-        color: #0f172a;
+        color: #0f172a !important;
         margin: 0;
     }
     .group-meta {
         font-size: 12px;
-        color: #475569;
+        color: #475569 !important;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -91,7 +129,7 @@ st.markdown(
     }
     .chip-prov {
         background: #dbeafe;
-        color: #1d4ed8;
+        color: #1d4ed8 !important;
         padding: 2px 8px;
         border-radius: 12px;
         font-size: 11px;
@@ -99,7 +137,7 @@ st.markdown(
     }
     .chip-falta {
         background: #fef2f2;
-        color: #dc2626;
+        color: #dc2626 !important;
         border: 1px solid #fecaca;
         padding: 1px 6px;
         border-radius: 8px;
@@ -110,21 +148,17 @@ st.markdown(
     .var-price {
         font-size: 17px;
         font-weight: 800;
-        color: #059669;
+        color: #059669 !important;
         white-space: nowrap;
     }
     .calc-line {
         font-size: 12px;
-        color: #166534;
+        color: #166534 !important;
         background: #dcfce7;
         border-radius: 6px;
         padding: 4px 8px;
         margin-top: 2px;
         margin-bottom: 6px;
-    }
-    div.stButton > button {
-        border-radius: 8px;
-        font-weight: 600;
     }
     hr {
         margin: 8px 0 !important;
@@ -401,7 +435,11 @@ with tab3:
         nuevo_p = parse_precio(nuevo_p_txt)
         ws_prod.update_cell(elegido_idx + 2, 3, nuevo_prov)
         ws_prod.update_cell(elegido_idx + 2, 4, nueva_med)
-        ws_prod.update_cell(elegido_idx + 2, 5, nuevo_p)
+        ws_prod.update(
+            range_name=f"E{elegido_idx + 2}",
+            values=[[f"{nuevo_p:.2f}"]],
+            value_input_option="RAW",
+        )
         st.rerun()
 
   elif modo == "Nuevo":
@@ -443,7 +481,10 @@ with tab3:
           st.warning("Completa nombre, medida y proveedor.")
         else:
           n_pre = parse_precio(n_pre_txt)
-          ws_prod.append_row([nombre_final, n_cat, n_prov, n_med, n_pre, "NO"])
+          ws_prod.append_row(
+              [nombre_final, n_cat, n_prov, n_med, f"{n_pre:.2f}", "NO"],
+              value_input_option="RAW",
+          )
           st.rerun()
 
   elif modo == "Eliminar" and not df.empty:
