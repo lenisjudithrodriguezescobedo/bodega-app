@@ -144,7 +144,7 @@ st.markdown(
         color: #500724 !important;
     }
     div[data-testid="stExpander"] summary p {
-        font-size: 16px !important;
+        font-size: 17px !important;
         font-weight: 800 !important;
         color: #500724 !important;
     }
@@ -489,7 +489,6 @@ if pagina == "🔍 Precios":
         label_visibility="collapsed",
     )
 
-  solo_faltantes = st.toggle("Solo faltantes", value=False)
   st.caption(
       "Toca la flechita para desplegar o juntar medidas. Usa **🛒** para pedir"
       " o **✅** para quitar."
@@ -512,10 +511,6 @@ if pagina == "🔍 Precios":
       ]
     if cat_sel != "Todas":
       df_filt = df_filt[df_filt["categoria"].astype(str) == cat_sel]
-    if solo_faltantes:
-      df_filt = df_filt[
-          df_filt["falta_pedir"].astype(str).str.strip().str.upper() == "SI"
-      ]
 
     if df_filt.empty:
       st.info("Sin resultados.")
@@ -533,32 +528,9 @@ if pagina == "🔍 Precios":
         proveedor = str(primera.get("proveedor", "Mercado"))
         cantidad_medidas = len(grupo_df)
 
-        # Si tiene varias medidas, usar un desplegable (expander) con flechita
+        # Solo se muestra el nombre; tamaño y precio salen al desplegar
         if cantidad_medidas > 1:
-          precios = grupo_df["precio_venta"].apply(parse_precio)
-          p_min = precios.min()
-          p_max = precios.max()
-          rango_txt = (
-              fmt_soles(p_min)
-              if p_min == p_max
-              else f"{fmt_soles(p_min)} - {fmt_soles(p_max)}"
-          )
-          hay_falta = (
-              grupo_df["falta_pedir"]
-              .astype(str)
-              .str.strip()
-              .str.upper()
-              .eq("SI")
-              .any()
-          )
-          marca_falta = " 🔴" if hay_falta else ""
-          titulo_exp = (
-              f"{nombre_mostrar} ({cantidad_medidas} medidas) — {rango_txt}{marca_falta}"
-          )
-          # Si se está buscando texto o filtrando solo faltantes, se abre automáticamente
-          abrir_auto = bool(busqueda.strip()) or solo_faltantes
-
-          with st.expander(titulo_exp, expanded=abrir_auto):
+          with st.expander(nombre_mostrar, expanded=False):
             st.markdown(
                 f'<div class="group-meta">'
                 f"<span>{categoria}</span>"
