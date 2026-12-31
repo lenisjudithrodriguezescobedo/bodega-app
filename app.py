@@ -778,4 +778,78 @@ elif pagina == "✏️ Editar / Nuevo":
         range(len(opciones_del)),
         format_func=lambda x: opciones_del[x],
     )
-    reg_del =
+    reg_del = df.iloc[elegido_del]
+    if st.button(
+        "Confirmar eliminación", type="primary", use_container_width=True
+    ):
+      ws_prod.delete_rows(elegido_del + 2)
+      avisar_y_recargar(
+          f"Registro eliminado: {reg_del['nombre']} ({reg_del['unidad']})."
+      )
+
+  elif modo == "Proveedores":
+    st.markdown("**Agregar proveedor**")
+    col_np1, col_np2 = st.columns([2.5, 1], vertical_alignment="bottom")
+    with col_np1:
+      nuevo_prov_txt = st.text_input(
+          "Nombre del proveedor:",
+          placeholder="Ej: Gloria, Backus...",
+          key="np_txt",
+      ).strip()
+    with col_np2:
+      if st.button("➕ Añadir", key="btn_add_prov", use_container_width=True):
+        if not nuevo_prov_txt:
+          st.warning("Escribe un nombre.")
+        else:
+          if nuevo_prov_txt in st.session_state["proveedores_ocultos"]:
+            st.session_state["proveedores_ocultos"].remove(nuevo_prov_txt)
+          if nuevo_prov_txt not in st.session_state["proveedores_extra"]:
+            st.session_state["proveedores_extra"].append(nuevo_prov_txt)
+          avisar_y_recargar(f"Proveedor agregado: {nuevo_prov_txt}.")
+
+    st.divider()
+    st.markdown("**Quitar proveedor**")
+    if len(lista_provs) <= 1:
+      st.info("Debe quedar al menos un proveedor disponible.")
+    else:
+      prov_quitar = st.selectbox(
+          "Selecciona el proveedor a quitar:",
+          lista_provs,
+          key="sel_quitar_prov",
+      )
+      provs_reemplazo = [p for p in lista_provs if p != prov_quitar]
+      en_uso = (
+          df[
+              df["proveedor"].astype(str).str.strip().str.lower()
+              == prov_quitar.lower()
+          ]
+          if not df.empty
+          else pd.DataFrame()
+      )
+
+      prov_reemplazo = provs_reemplazo[0]
+      if not en_uso.empty:
+        st.caption(
+            f"Hay {len(en_uso)} registro(s) con **{prov_quitar}**. Se"
+            " reasignarán al proveedor que elijas:"
+        )
+        prov_reemplazo = st.selectbox(
+            "Reasignar productos a:",
+            provs_reemplazo,
+            key="sel_reemplazo_prov",
+        )
+
+      if st.button(
+          "🗑️ Quitar proveedor", type="primary", use_container_width=True
+      ):
+        if not en_uso.empty:
+          for idx_df in en_uso.index:
+            ws_prod.update_cell(idx_df + 2, 3, prov_reemplazo)
+        if prov_quitar in st.session_state["proveedores_extra"]:
+          st.session_state["proveedores_extra"].remove(prov_quitar)
+        if prov_quitar not in st.session_state["proveedores_ocultos"]:
+          st.session_state["proveedores_ocultos"].append(prov_quitar)
+        msg = f"Proveedor quitado: {prov_quitar}."
+        if not en_uso.empty:
+          msg += f" {len(en_uso)} producto(s) movidos a {prov_reemplazo}."
+        avisar_y_recargar(msg)
