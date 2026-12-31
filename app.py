@@ -27,8 +27,7 @@ st.markdown(
     /* Forzar texto oscuro en etiquetas, párrafos, pestañas y campos */
     .stApp p, .stApp span, .stApp label, .stApp div,
     [data-testid="stWidgetLabel"] p,
-    [data-testid="stMarkdownContainer"] p,
-    button[data-baseweb="tab"] p {
+    [data-testid="stMarkdownContainer"] p {
         color: #0f172a !important;
     }
     /* Campos de texto y listas desplegables */
@@ -39,6 +38,11 @@ st.markdown(
         color: #0f172a !important;
         -webkit-text-fill-color: #0f172a !important;
     }
+    /* Menú de navegación superior (persistente) */
+    div[role="radiogroup"] {
+        gap: 6px !important;
+        flex-wrap: wrap !important;
+    }
     /* Botones normales */
     div.stButton > button,
     div[data-testid="stPopover"] > button {
@@ -47,6 +51,8 @@ st.markdown(
         border: 1px solid #94a3b8 !important;
         border-radius: 8px;
         font-weight: 600;
+        padding: 0.25rem 0.5rem !important;
+        min-height: 2.2rem !important;
     }
     /* Botón principal (Guardar / Agregar) */
     div.stButton > button[kind="primary"],
@@ -77,7 +83,7 @@ st.markdown(
         color: #ffffff !important;
         padding: 16px 20px;
         border-radius: 16px;
-        margin-bottom: 18px;
+        margin-bottom: 14px;
         border-bottom: 5px solid #10b981;
         box-shadow: 0 4px 12px rgba(15, 41, 74, 0.22);
         display: flex;
@@ -102,7 +108,6 @@ st.markdown(
         margin: 0;
         color: #ffffff !important;
     }
-    /* Forzar texto blanco dentro del banner oscuro */
     .stApp .banner,
     .stApp .banner p,
     .stApp .banner .banner-title,
@@ -117,7 +122,7 @@ st.markdown(
         border-top: 5px solid #0f294a !important;
         border-radius: 14px !important;
         padding: 14px 16px !important;
-        margin-bottom: 16px !important;
+        margin-bottom: 14px !important;
         box-shadow: 0 6px 14px rgba(15, 23, 42, 0.12) !important;
     }
     .group-title {
@@ -198,7 +203,6 @@ def conectar_sheets():
 
 
 def parse_precio(valor):
-  """Convierte cualquier texto con punto o coma en número decimal con punto."""
   try:
     txt = str(valor).replace("S/", "").replace(",", ".").strip()
     return round(float(txt), 2)
@@ -207,15 +211,10 @@ def parse_precio(valor):
 
 
 def fmt_soles(valor):
-  """Formatea el precio siempre con punto decimal: S/ 3.50"""
   return f"S/ {parse_precio(valor):.2f}"
 
 
 def clave_orden_tamano(unidad_txt):
-  """
-  Calcula una llave numérica para ordenar presentaciones de menor a mayor tamaño.
-  Convierte litros a ml (1 L = 1000 ml) y kilos a gramos (1 kg = 1000 g).
-  """
   u = str(unidad_txt).strip().lower()
   match = re.search(r"(\d+(?:[.,]\d+)?)", u)
   if match:
@@ -248,7 +247,6 @@ def clave_orden_tamano(unidad_txt):
 
 
 def obtener_lista_proveedores(df_actual):
-  """Devuelve los proveedores activos (base + agregados - ocultos)."""
   ocultos = {
       p.lower() for p in st.session_state.get("proveedores_ocultos", [])
   }
@@ -277,7 +275,6 @@ def obtener_lista_proveedores(df_actual):
 
 
 def existe_duplicado(df_actual, nombre, unidad, excluir_idx=None):
-  """Verifica si ya existe un registro con el mismo nombre y medida/unidad."""
   if df_actual.empty:
     return False
   nom_k = str(nombre).strip().lower()
@@ -309,7 +306,6 @@ def cargar_productos(ws):
 
 
 def avisar_y_recargar(mensaje):
-  """Guarda un mensaje de confirmación para mostrarlo tras st.rerun()."""
   st.session_state["mensaje_ok"] = mensaje
   st.rerun()
 
@@ -326,30 +322,39 @@ if "proveedores_ocultos" not in st.session_state:
   st.session_state["proveedores_ocultos"] = []
 if "proveedores_extra" not in st.session_state:
   st.session_state["proveedores_extra"] = []
+if "pagina_actual" not in st.session_state:
+  st.session_state["pagina_actual"] = "🔍 Precios"
 
 lista_provs = obtener_lista_proveedores(df)
 
 
 # ==========================================
-# 3. BANNER SUPERIOR Y AVISOS DE CONFIRMACIÓN
+# 3. BANNER SUPERIOR Y NAVEGACIÓN PERSISTENTE
 # ==========================================
 st.markdown(
     '<div class="banner"><div class="banner-icon">🛒</div><p class="banner-title">Control de Bodega</p></div>',
     unsafe_allow_html=True,
 )
 
+# Menú persistente: recuerda en qué pestaña estás después de cada cambio
+pagina = st.radio(
+    "Navegación",
+    ["🔍 Precios", "📋 Pedidos", "✏️ Editar / Nuevo"],
+    horizontal=True,
+    label_visibility="collapsed",
+    key="pagina_actual",
+)
+
 if "mensaje_ok" in st.session_state and st.session_state["mensaje_ok"]:
   st.success(st.session_state.pop("mensaje_ok"))
 
+st.divider()
+
 
 # ==========================================
-# 4. PESTAÑAS PRINCIPALES
+# 4. PÁGINA 1: BUSCADOR DE PRECIOS
 # ==========================================
-tab1, tab2, tab3 = st.tabs(["🔍 Precios", "📋 Pedidos", "✏️ Editar / Nuevo"])
-
-
-# ---------- PESTAÑA 1: BUSCADOR UNIFICADO ----------
-with tab1:
+if pagina == "🔍 Precios":
   col_b1, col_b2 = st.columns([2, 1.2])
   with col_b1:
     busqueda = st.text_input(
@@ -368,6 +373,7 @@ with tab1:
     )
 
   solo_faltantes = st.toggle("Solo faltantes", value=False)
+  st.caption("Toca **🛒** para mandar a la lista de pedidos o **✅** para quitarlo.")
 
   if not df.empty:
     df_filt = df.copy()
@@ -397,7 +403,6 @@ with tab1:
       for g_idx, (_, grupo_df) in enumerate(
           df_filt.groupby("_grupo", sort=False)
       ):
-        # Ordenar presentaciones de menor a mayor tamaño
         grupo_df = grupo_df.copy()
         grupo_df["_orden"] = grupo_df["unidad"].apply(clave_orden_tamano)
         grupo_df = grupo_df.sort_values(by="_orden")
@@ -426,10 +431,11 @@ with tab1:
             precio = parse_precio(row.get("precio_venta", 0))
             falta = str(row.get("falta_pedir", "NO")).strip().upper() == "SI"
             es_kilo = "kilo" in unidad.lower() or "kg" in unidad.lower()
-            badge = '<span class="chip-falta">Falta</span>' if falta else ""
+            badge = '<span class="chip-falta">Pedir</span>' if falta else ""
 
+            # Botón compacto de icono: da mucho más espacio al nombre y precio
             c_med, c_pre, c_btn = st.columns(
-                [2.2, 1.5, 1.3], vertical_alignment="center"
+                [2.6, 1.6, 0.8], vertical_alignment="center"
             )
             with c_med:
               st.markdown(f"**{unidad}** {badge}", unsafe_allow_html=True)
@@ -441,23 +447,25 @@ with tab1:
             with c_btn:
               if not falta:
                 if st.button(
-                    "➕ Falta",
+                    "🛒",
                     key=f"ped_{fila_excel}",
+                    help="Agregar a lista de pedidos",
                     use_container_width=True,
                 ):
                   ws_prod.update_cell(fila_excel, 6, "SI")
                   avisar_y_recargar(
-                      f"Marcado como faltante: {nombre_mostrar} ({unidad})."
+                      f"Añadido a pedidos: {nombre_mostrar} ({unidad})."
                   )
               else:
                 if st.button(
-                    "✅ Listo",
+                    "✅",
                     key=f"ok_{fila_excel}",
+                    help="Quitar de lista de pedidos",
                     use_container_width=True,
                 ):
                   ws_prod.update_cell(fila_excel, 6, "NO")
                   avisar_y_recargar(
-                      f"Quitado de faltantes: {nombre_mostrar} ({unidad})."
+                      f"Quitado de pedidos: {nombre_mostrar} ({unidad})."
                   )
 
             if es_kilo:
@@ -490,8 +498,10 @@ with tab1:
     st.info("No hay productos registrados.")
 
 
-# ---------- PESTAÑA 2: LISTA DE FALTANTES POR PROVEEDOR ----------
-with tab2:
+# ==========================================
+# 5. PÁGINA 2: LISTA DE PEDIDOS POR PROVEEDOR
+# ==========================================
+elif pagina == "📋 Pedidos":
   if not df.empty:
     faltantes = df[df["falta_pedir"].astype(str).str.strip().str.upper() == "SI"]
     if faltantes.empty:
@@ -520,13 +530,16 @@ with tab2:
     st.info("Sin datos.")
 
 
-# ---------- PESTAÑA 3: EDITAR / NUEVO / ELIMINAR / PROVEEDORES ----------
-with tab3:
+# ==========================================
+# 6. PÁGINA 3: EDITAR / NUEVO / ELIMINAR / PROVEEDORES
+# ==========================================
+elif pagina == "✏️ Editar / Nuevo":
   modo = st.radio(
       "Acción",
       ["Editar", "Nuevo", "Eliminar", "Proveedores"],
       horizontal=True,
       label_visibility="collapsed",
+      key="modo_crud",
   )
 
   if modo == "Editar" and not df.empty:
