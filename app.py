@@ -8,7 +8,7 @@ import streamlit as st
 # ==========================================
 st.set_page_config(
     page_title="Bodega",
-    page_icon="🛒",
+    page_icon="🛍️",
     layout="centered",
     initial_sidebar_state="collapsed",
 )
@@ -21,22 +21,23 @@ st.markdown(
         color-scheme: light !important;
     }
     .stApp {
-        background-color: #dde5ee !important;
-        color: #0f172a !important;
+        background-color: #fdf2f8 !important;
+        color: #3b1d2e !important;
     }
-    /* Forzar texto oscuro en etiquetas, párrafos, pestañas y campos */
+    /* Forzar texto oscuro legible en etiquetas, párrafos y campos */
     .stApp p, .stApp span, .stApp label, .stApp div,
     [data-testid="stWidgetLabel"] p,
     [data-testid="stMarkdownContainer"] p {
-        color: #0f172a !important;
+        color: #3b1d2e !important;
     }
     /* Campos de texto y listas desplegables */
     input, textarea, select,
     div[data-baseweb="select"] > div,
     div[data-baseweb="input"] > div {
         background-color: #ffffff !important;
-        color: #0f172a !important;
-        -webkit-text-fill-color: #0f172a !important;
+        color: #3b1d2e !important;
+        -webkit-text-fill-color: #3b1d2e !important;
+        border-color: #f472b6 !important;
     }
     /* Menú de navegación superior (persistente) */
     div[role="radiogroup"] {
@@ -46,10 +47,10 @@ st.markdown(
     /* Botones normales */
     div.stButton > button,
     div[data-testid="stPopover"] > button {
-        background-color: #f8fafc !important;
-        color: #0f172a !important;
-        border: 1px solid #94a3b8 !important;
-        border-radius: 8px;
+        background-color: #fff5f9 !important;
+        color: #6d2858 !important;
+        border: 1px solid #f472b6 !important;
+        border-radius: 10px;
         font-weight: 600;
         padding: 0.25rem 0.5rem !important;
         min-height: 2.2rem !important;
@@ -57,9 +58,10 @@ st.markdown(
     /* Botón principal (Guardar / Agregar) */
     div.stButton > button[kind="primary"],
     div.stFormSubmitButton > button {
-        background-color: #059669 !important;
+        background-color: #be185d !important;
         color: #ffffff !important;
         border: none !important;
+        border-radius: 10px;
     }
     div.stButton > button[kind="primary"] p,
     div.stFormSubmitButton > button p {
@@ -77,22 +79,22 @@ st.markdown(
         padding-top: 1.2rem !important;
         padding-bottom: 2.5rem !important;
     }
-    /* Banner superior */
+    /* Banner superior femenino (ciruela y rosa frambuesa) */
     .banner {
-        background-color: #0f294a;
+        background: linear-gradient(135deg, #6d2858 0%, #9d174d 100%);
         color: #ffffff !important;
         padding: 16px 20px;
-        border-radius: 16px;
+        border-radius: 18px;
         margin-bottom: 14px;
-        border-bottom: 5px solid #10b981;
-        box-shadow: 0 4px 12px rgba(15, 41, 74, 0.22);
+        border-bottom: 5px solid #f472b6;
+        box-shadow: 0 4px 14px rgba(157, 23, 77, 0.22);
         display: flex;
         align-items: center;
         gap: 14px;
     }
     .banner-icon {
-        background-color: #1e4273;
-        border: 1px solid rgba(16, 185, 129, 0.4);
+        background-color: rgba(255, 255, 255, 0.18);
+        border: 1px solid rgba(251, 207, 232, 0.6);
         width: 44px;
         height: 44px;
         border-radius: 12px;
@@ -114,26 +116,26 @@ st.markdown(
     .stApp [data-testid="stMarkdownContainer"] .banner-title {
         color: #ffffff !important;
     }
-    /* Tarjeta blanca con alto contraste */
+    /* Tarjeta blanca con borde rosa y cabecera ciruela */
     [data-testid="stVerticalBlockBorderWrapper"],
     div[class*="st-key-card_"] {
         background-color: #ffffff !important;
-        border: 1px solid #94a3b8 !important;
-        border-top: 5px solid #0f294a !important;
-        border-radius: 14px !important;
+        border: 1px solid #f9a8d4 !important;
+        border-top: 5px solid #9d174d !important;
+        border-radius: 16px !important;
         padding: 14px 16px !important;
         margin-bottom: 14px !important;
-        box-shadow: 0 6px 14px rgba(15, 23, 42, 0.12) !important;
+        box-shadow: 0 6px 14px rgba(157, 23, 77, 0.08) !important;
     }
     .group-title {
         font-size: 19px;
         font-weight: 800;
-        color: #0f172a !important;
+        color: #500724 !important;
         margin: 0;
     }
     .group-meta {
         font-size: 12px;
-        color: #475569 !important;
+        color: #6b4c5e !important;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -141,17 +143,17 @@ st.markdown(
         margin-bottom: 8px;
     }
     .chip-prov {
-        background: #dbeafe;
-        color: #1d4ed8 !important;
-        padding: 2px 8px;
+        background: #fce7f3;
+        color: #9d174d !important;
+        padding: 2px 9px;
         border-radius: 12px;
         font-size: 11px;
-        font-weight: 600;
+        font-weight: 700;
     }
     .chip-falta {
-        background: #fef2f2;
-        color: #dc2626 !important;
-        border: 1px solid #fecaca;
+        background: #fff1f2;
+        color: #e11d48 !important;
+        border: 1px solid #fda4af;
         padding: 1px 6px;
         border-radius: 8px;
         font-size: 11px;
@@ -161,21 +163,21 @@ st.markdown(
     .var-price {
         font-size: 17px;
         font-weight: 800;
-        color: #059669 !important;
+        color: #be185d !important;
         white-space: nowrap;
     }
     .calc-line {
         font-size: 12px;
-        color: #166534 !important;
-        background: #dcfce7;
-        border-radius: 6px;
+        color: #831843 !important;
+        background: #fce7f3;
+        border-radius: 8px;
         padding: 4px 8px;
         margin-top: 2px;
         margin-bottom: 6px;
     }
     hr {
         margin: 8px 0 !important;
-        border-color: #cbd5e1 !important;
+        border-color: #fbcfe8 !important;
     }
 </style>
 """,
@@ -186,6 +188,17 @@ st.markdown(
 # ==========================================
 # 2. CONSTANTES, CONEXIÓN Y UTILIDADES
 # ==========================================
+CATEGORIAS = [
+    "Bebidas / Gaseosas",
+    "Abarrotes / Desayuno",
+    "Condimentos / Salsas",
+    "Carnes / Pollo",
+    "Golosinas / Snacks",
+    "Helados",
+    "Higiene / Limpieza",
+    "Regalos / Juguetes / Otros",
+]
+
 PROVEEDORES_BASE = [
     "Coca-Cola",
     "Kr",
@@ -332,11 +345,10 @@ lista_provs = obtener_lista_proveedores(df)
 # 3. BANNER SUPERIOR Y NAVEGACIÓN PERSISTENTE
 # ==========================================
 st.markdown(
-    '<div class="banner"><div class="banner-icon">🛒</div><p class="banner-title">Control de Bodega</p></div>',
+    '<div class="banner"><div class="banner-icon">🛍️</div><p class="banner-title">Control de Bodega</p></div>',
     unsafe_allow_html=True,
 )
 
-# Menú persistente: recuerda en qué pestaña estás después de cada cambio
 pagina = st.radio(
     "Navegación",
     ["🔍 Precios", "📋 Pedidos", "✏️ Editar / Nuevo"],
@@ -355,7 +367,7 @@ st.divider()
 # 4. PÁGINA 1: BUSCADOR DE PRECIOS
 # ==========================================
 if pagina == "🔍 Precios":
-  col_b1, col_b2 = st.columns([2, 1.2])
+  col_b1, col_b2 = st.columns([2, 1.3])
   with col_b1:
     busqueda = st.text_input(
         "Buscar",
@@ -363,9 +375,14 @@ if pagina == "🔍 Precios":
         label_visibility="collapsed",
     )
   with col_b2:
-    categorias_disp = ["Todas"]
-    if not df.empty:
-      categorias_disp += sorted(df["categoria"].astype(str).unique().tolist())
+    cats_en_hoja = (
+        df["categoria"].astype(str).str.strip().unique().tolist()
+        if not df.empty
+        else []
+    )
+    categorias_disp = ["Todas"] + sorted(
+        list(set(CATEGORIAS + [c for c in cats_en_hoja if c]))
+    )
     cat_sel = st.selectbox(
         "Categoría",
         categorias_disp,
@@ -433,7 +450,6 @@ if pagina == "🔍 Precios":
             es_kilo = "kilo" in unidad.lower() or "kg" in unidad.lower()
             badge = '<span class="chip-falta">Pedir</span>' if falta else ""
 
-            # Botón compacto de icono: da mucho más espacio al nombre y precio
             c_med, c_pre, c_btn = st.columns(
                 [2.6, 1.6, 0.8], vertical_alignment="center"
             )
@@ -554,8 +570,17 @@ elif pagina == "✏️ Editar / Nuevo":
     )
     fila_sel = df.iloc[elegido_idx]
     nombre_sel = str(fila_sel.get("nombre", "")).strip()
+    cat_act = str(fila_sel.get("categoria", "")).strip()
     precio_act = parse_precio(fila_sel.get("precio_venta", 0))
     prov_act = str(fila_sel.get("proveedor", "")).strip()
+
+    idx_cat_act = CATEGORIAS.index(cat_act) if cat_act in CATEGORIAS else 0
+    nueva_cat = st.selectbox(
+        "Categoría:",
+        CATEGORIAS,
+        index=idx_cat_act,
+        key=f"ed_cat_{elegido_idx}",
+    )
 
     opciones_prov_edit = lista_provs + [OPCION_OTRO_PROV]
     idx_prov_act = (
@@ -565,7 +590,7 @@ elif pagina == "✏️ Editar / Nuevo":
     )
 
     nueva_med = st.text_input(
-        "Medida / Presentación (ej. 500 ml, 1 L, Kilo):",
+        "Medida / Presentación (ej. 500 ml, 1 L, Kilo, Sobre):",
         value=str(fila_sel.get("unidad", "")),
         key=f"ed_med_{elegido_idx}",
     ).strip()
@@ -606,6 +631,7 @@ elif pagina == "✏️ Editar / Nuevo":
         if nuevo_prov in st.session_state["proveedores_ocultos"]:
           st.session_state["proveedores_ocultos"].remove(nuevo_prov)
         nuevo_p = parse_precio(nuevo_p_txt)
+        ws_prod.update_cell(elegido_idx + 2, 2, nueva_cat)
         ws_prod.update_cell(elegido_idx + 2, 3, nuevo_prov)
         ws_prod.update_cell(elegido_idx + 2, 4, nueva_med)
         ws_prod.update(
@@ -628,20 +654,11 @@ elif pagina == "✏️ Editar / Nuevo":
         ["-- Nuevo --"] + nombres_exist,
     )
     n_nom_manual = st.text_input("Nombre del producto:").strip()
-    n_med = st.text_input("Medida (ej. 500 ml, 1 L, Kilo, Unidad):").strip()
-    n_cat = st.selectbox(
-        "Categoría:",
-        [
-            "Gaseosas / Bebidas",
-            "Abarrotes",
-            "Carnes / Pollo",
-            "Golosinas / Galletas",
-            "Helados",
-            "Higiene / Limpieza",
-            "Verduras / Especias",
-            "Otros",
-        ],
-    )
+    n_med = st.text_input(
+        "Medida (ej. Sobre, 500 ml, 1 L, Kilo, Unidad):"
+    ).strip()
+    n_cat = st.selectbox("Categoría:", CATEGORIAS)
+
     opciones_prov_nuevo = lista_provs + [OPCION_OTRO_PROV]
     prov_sel_nuevo = st.selectbox("Proveedor:", opciones_prov_nuevo)
     prov_otro_nuevo = ""
